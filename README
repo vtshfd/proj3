@@ -1,0 +1,58 @@
+
+Name: Vincent Stech
+Date: March 2026
+Environment : Linux on opsys, gcc, vi/vim
+
+How to compile:
+Type make
+
+
+Example of how to run
+./oss -n 3 -s 2 -t 4 -i 0.6 -f log.txt
+
+
+Files:
+oss.c
+worker.c
+shared.h
+Makefile
+README
+
+
+What it does:
+
+This project simulatres an operating system using two seperate programs. It uses OSS and work.
+The Oss program keeps a simulated system clock inside the shared memory. 
+It launches proceeses and stores the proccessed infomation in a table. It sends messages to workers one at a time in round-robin order.
+The worker waits for a message from the oss, checks the simulated clock and determines if it should terminate or keep running.
+
+
+Solutions:
+Shared memory is used for the simulated clock
+Message queue used for communication between the oss and worker.
+OSS keeps a PCB table with up 20 entries.
+OSS reuses the open PCB slots once the processes terminate.
+OSS prints the process table out after launching a child AND every .5 simulated seconds.
+oss writes it's output to both the screen and the log file.
+
+-n = total number of worker processes to launch
+-s = maximum number of workers running at the same time
+-t = upper bound on how long a worker stays in the system
+-i = upper bound on time between launching children
+-f = log file name for oss output
+
+AI Usage
+the SysV IPC setup and cleanup pattern
+utility wrappers
+
+It reccomended the Dual output logging wrapper say_both
+This is optimal due to the fact that you only have to say text one and it sends it to both destinations.
+The assignment also says the OSS ouput should go both to the log and screen while the worker should not.
+This is the soltuion AI assisted me with.
+This is used in multiple places. OSS.c line 33-45 which is later used in many different lines.
+
+
+cleanup_everything()
+Very easy concept that AI can assist with creating.
+
+AI assisted with formatting an idea I had in mind. Listed in those places.

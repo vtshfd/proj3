@@ -1,0 +1,383 @@
+OSS : starting up with n=3 s=2 t=4.000 i=0.600 logfile=log.txt
+OSS : launched worker in table spot 0 with PID 2824841 at time 0:0
+OSS PID:2824840 SysClockS:0 SysclockNano:0
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 0
+1 0 0 0 0 0 0 0
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 0 PID 2824841 at time 0:250000000
+OSS: Message from worker 0 PID 2824841 at time 0:250000000
+OSS : launched worker in table spot 1 with PID 2824842 at time 0:250000000
+OSS PID:2824840 SysClockS:0 SysclockNano:250000000
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 1
+1 1 2824842 0 250000000 3 105409866 0
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824842 at time 0:375000000
+OSS: Message from worker 1 PID 2824842 at time 0:375000000
+OSS: Sending message to worker 0 PID 2824841 at time 0:500000000
+OSS: Message from worker 0 PID 2824841 at time 0:500000000
+OSS PID:2824840 SysClockS:0 SysclockNano:500000000
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 2
+1 1 2824842 0 250000000 3 105409866 1
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824842 at time 0:625000000
+OSS: Message from worker 1 PID 2824842 at time 0:625000000
+OSS: Sending message to worker 0 PID 2824841 at time 0:750000000
+OSS: Message from worker 0 PID 2824841 at time 0:750000000
+OSS: Sending message to worker 1 PID 2824842 at time 0:875000000
+OSS: Message from worker 1 PID 2824842 at time 0:875000000
+OSS: Sending message to worker 0 PID 2824841 at time 1:0
+OSS: Message from worker 0 PID 2824841 at time 1:0
+OSS PID:2824840 SysClockS:1 SysclockNano:0
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 4
+1 1 2824842 0 250000000 3 105409866 3
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824842 at time 1:125000000
+OSS: Message from worker 1 PID 2824842 at time 1:125000000
+OSS: Sending message to worker 0 PID 2824841 at time 1:250000000
+OSS: Message from worker 0 PID 2824841 at time 1:250000000
+OSS: Sending message to worker 1 PID 2824842 at time 1:375000000
+OSS: Message from worker 1 PID 2824842 at time 1:375000000
+OSS: Sending message to worker 0 PID 2824841 at time 1:500000000
+OSS: Message from worker 0 PID 2824841 at time 1:500000000
+OSS PID:2824840 SysClockS:1 SysclockNano:500000000
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 6
+1 1 2824842 0 250000000 3 105409866 5
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824842 at time 1:625000000
+OSS: Message from worker 1 PID 2824842 at time 1:625000000
+OSS: Sending message to worker 0 PID 2824841 at time 1:750000000
+OSS: Message from worker 0 PID 2824841 at time 1:750000000
+OSS: Sending message to worker 1 PID 2824842 at time 1:875000000
+OSS: Message from worker 1 PID 2824842 at time 1:875000000
+OSS: Worker 1 PID 2824842 is planning to terminate.
+OSS : launched worker in table spot 1 with PID 2824843 at time 1:875000000
+OSS PID:2824840 SysClockS:1 SysclockNano:875000000
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 7
+1 1 2824843 1 875000000 8 435201370 0
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 0 PID 2824841 at time 2:0
+OSS: Message from worker 0 PID 2824841 at time 2:0
+OSS PID:2824840 SysClockS:2 SysclockNano:0
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 8
+1 1 2824843 1 875000000 8 435201370 0
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824843 at time 2:125000000
+OSS: Message from worker 1 PID 2824843 at time 2:125000000
+OSS: Sending message to worker 0 PID 2824841 at time 2:250000000
+OSS: Message from worker 0 PID 2824841 at time 2:250000000
+OSS: Sending message to worker 1 PID 2824843 at time 2:375000000
+OSS: Message from worker 1 PID 2824843 at time 2:375000000
+OSS: Sending message to worker 0 PID 2824841 at time 2:500000000
+OSS: Message from worker 0 PID 2824841 at time 2:500000000
+OSS PID:2824840 SysClockS:2 SysclockNano:500000000
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 10
+1 1 2824843 1 875000000 8 435201370 2
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824843 at time 2:625000000
+OSS: Message from worker 1 PID 2824843 at time 2:625000000
+OSS: Sending message to worker 0 PID 2824841 at time 2:750000000
+OSS: Message from worker 0 PID 2824841 at time 2:750000000
+OSS: Sending message to worker 1 PID 2824843 at time 2:875000000
+OSS: Message from worker 1 PID 2824843 at time 2:875000000
+OSS: Sending message to worker 0 PID 2824841 at time 3:0
+OSS: Message from worker 0 PID 2824841 at time 3:0
+OSS PID:2824840 SysClockS:3 SysclockNano:0
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 12
+1 1 2824843 1 875000000 8 435201370 4
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824843 at time 3:125000000
+OSS: Message from worker 1 PID 2824843 at time 3:125000000
+OSS: Sending message to worker 0 PID 2824841 at time 3:250000000
+OSS: Message from worker 0 PID 2824841 at time 3:250000000
+OSS: Sending message to worker 1 PID 2824843 at time 3:375000000
+OSS: Message from worker 1 PID 2824843 at time 3:375000000
+OSS: Sending message to worker 0 PID 2824841 at time 3:500000000
+OSS: Message from worker 0 PID 2824841 at time 3:500000000
+OSS PID:2824840 SysClockS:3 SysclockNano:500000000
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 14
+1 1 2824843 1 875000000 8 435201370 6
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824843 at time 3:625000000
+OSS: Message from worker 1 PID 2824843 at time 3:625000000
+OSS: Sending message to worker 0 PID 2824841 at time 3:750000000
+OSS: Message from worker 0 PID 2824841 at time 3:750000000
+OSS: Sending message to worker 1 PID 2824843 at time 3:875000000
+OSS: Message from worker 1 PID 2824843 at time 3:875000000
+OSS: Sending message to worker 0 PID 2824841 at time 4:0
+OSS: Message from worker 0 PID 2824841 at time 4:0
+OSS PID:2824840 SysClockS:4 SysclockNano:0
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 1 2824841 0 0 3 837224939 16
+1 1 2824843 1 875000000 8 435201370 8
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824843 at time 4:125000000
+OSS: Message from worker 1 PID 2824843 at time 4:125000000
+OSS: Sending message to worker 0 PID 2824841 at time 4:250000000
+OSS: Message from worker 0 PID 2824841 at time 4:250000000
+OSS: Worker 0 PID 2824841 is planning to terminate.
+OSS: Sending message to worker 1 PID 2824843 at time 4:500000000
+OSS: Message from worker 1 PID 2824843 at time 4:500000000
+OSS PID:2824840 SysClockS:4 SysclockNano:500000000
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 0 0 0 0 0 0 0
+1 1 2824843 1 875000000 8 435201370 10
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824843 at time 4:750000000
+OSS: Message from worker 1 PID 2824843 at time 4:750000000
+OSS: Sending message to worker 1 PID 2824843 at time 5:0
+OSS: Message from worker 1 PID 2824843 at time 5:0
+OSS PID:2824840 SysClockS:5 SysclockNano:0
+Process Table:
+Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent
+0 0 0 0 0 0 0 0
+1 1 2824843 1 875000000 8 435201370 12
+2 0 0 0 0 0 0 0
+3 0 0 0 0 0 0 0
+4 0 0 0 0 0 0 0
+5 0 0 0 0 0 0 0
+6 0 0 0 0 0 0 0
+7 0 0 0 0 0 0 0
+8 0 0 0 0 0 0 0
+9 0 0 0 0 0 0 0
+10 0 0 0 0 0 0 0
+11 0 0 0 0 0 0 0
+12 0 0 0 0 0 0 0
+13 0 0 0 0 0 0 0
+14 0 0 0 0 0 0 0
+15 0 0 0 0 0 0 0
+16 0 0 0 0 0 0 0
+17 0 0 0 0 0 0 0
+18 0 0 0 0 0 0 0
+19 0 0 0 0 0 0 0
+OSS: Sending message to worker 1 PID 2824843 at time 5:250000000
+OSS: Message from worker 1 PID 2824843 at time 5:250000000
+OSS: Worker 1 PID 2824843 is planning to terminate.
+ nOSS ending report
+Total processes launched : 3
+Total messages sent from oss : 37

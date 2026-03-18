@@ -1,417 +1,511 @@
-
 #define _POSIX_C_SOURCE 200809L
-
 #include <errno.h>
-#include <getopt.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ipc.h>
+#include <sys/msg.h>
 #include <sys/shm.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
+#include "shared.h"
 
-//Clock
-typedef struct {
-    unsigned int sec;
-    unsigned int nano;
-} shmclock_t;
+static struct PCB kidTable[TABLE_SIZE];
+static struct SharedClock *fakeClock = NULL;
+static int shmId = -1;
+static int msgId = -1;
+static FILE *logThing = NULL;
+static volatile sig_atomic_t stopNow = 0; //flag used for signals.
 
+static int totalLaunched = 0;
+static int totalMessagesFromOss = 0;
 
-//PCB Table
-typedef struct {
-    int occupied;    
-    pid_t pid;               
-    unsigned int startSeconds;
-    unsigned int startNano;
-    unsigned int endingTimeSeconds;
-    unsigned int endingTimeNano;
-} PCB;
-
-#define PCB_TABLE_SIZE 20
-
-static PCB processTable[PCB_TABLE_SIZE];
-
-
-
-static int g_shm_id = -1;
-static shmclock_t* g_clock = NULL;
-static volatile sig_atomic_t g_terminate_now = 0;
-
-static void on_signal(int sig) {
+static void catch_signal(int sig) {
     (void)sig;
-    g_terminate_now = 1;
+    stopNow = 1;
 }
-
-static void detach_and_remove_shm(void) {
-    if (g_clock && g_clock != (void*)-1) {
-        shmdt(g_clock);
-        g_clock = NULL;
-    }
-    if (g_shm_id != -1) {
-        shmctl(g_shm_id, IPC_RMID, NULL);
-        g_shm_id = -1;
-    }
-}
-
-static void kill_all_children(void) {
-    for (int i = 0; i < PCB_TABLE_SIZE; i++) {
-        if (processTable[i].occupied && processTable[i].pid > 0) {
-            kill(processTable[i].pid, SIGTERM);
-        }
-    }
-
-
-
-    int status = 0;
-    pid_t pid;
-    while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
-        (void)pid;
-    }
-}
-
-
-static inline int time_ge(unsigned int s1, unsigned int n1, unsigned int s2, unsigned int n2) {
-    return (s1 > s2) || (s1 == s2 && n1 >= n2);
-}
-
-static inline void normalize_time(unsigned int* s, unsigned int* n) {
-    if (*n >= 1000000000U) {
-        *s += *n / 1000000000U;
-        *n = *n % 1000000000U;
-    }
-}
-
-static inline void add_time(unsigned int s1, unsigned int n1,
-                            unsigned int s2, unsigned int n2,
-                            unsigned int* outS, unsigned int* outN) {
-    *outS = s1 + s2;
-    *outN = n1 + n2;
-    normalize_time(outS, outN);
-}
-
-static void increment_clock_by(unsigned int incNano) {
-    g_clock->nano += incNano;
-    normalize_time(&g_clock->sec, &g_clock->nano);
-}
-
-
-static void print_process_table(void) {
-    printf("OSS PID:%d SysClockS:%u SysclockNano:%u\n", (int)getpid(), g_clock->sec, g_clock->nano);
-    printf("Process Table:\n");
-    printf("Entry Occupied PID StartS StartN EndingTimeS EndingTimeNano\n");
-
-    for (int i = 0; i < PCB_TABLE_SIZE; i++) {
-        if (processTable[i].occupied) {
-            printf("%d 1 %d %u %u %u %u\n",
-                   i,
-                   (int)processTable[i].pid,
-                   processTable[i].startSeconds,
-                   processTable[i].startNano,
-                   processTable[i].endingTimeSeconds,
-                   processTable[i].endingTimeNano);
-        } else {
-            printf("%d 0 0 0 0 0 0\n", i);
-        }
-    }
+//AI assisted block
+//Tells the output to go to the screen and log
+static void say_both(const char *fmt, ...) {
+    va_list a1;
+    va_list a2;
+    va_start(a1, fmt);
+    va_copy(a2, a1);
+    vprintf(fmt, a1);
     fflush(stdout);
-}
-
-static int find_free_pcb_slot(void) {
-    for (int i = 0; i < PCB_TABLE_SIZE; i++) {
-        if (!processTable[i].occupied) return i;
+    if (logThing != NULL) {
+        vfprintf(logThing, fmt, a2);
+        fflush(logThing);
     }
-    return -1;
+    va_end(a2);
+    va_end(a1);
 }
-
-static int find_pcb_by_pid(pid_t pid) {
-    for (int i = 0; i < PCB_TABLE_SIZE; i++) {
-        if (processTable[i].occupied && processTable[i].pid == pid) return i;
-    }
-    return -1;
-}
-
-// ---------------------------
-// Worker duration helper
-// ---------------------------
-
-static void float_to_sec_nano(double seconds, unsigned int* outS, unsigned int* outN) {
-    if (seconds < 0.0) seconds = 0.0;
-
-    unsigned int s = (unsigned int)seconds;
-    double frac = seconds - (double)s;
-    unsigned int n = (unsigned int)(frac * 1000000000.0);
-
-    // Guard against rounding overflow
-    if (n >= 1000000000U) {
-        s += 1;
-        n -= 1000000000U;
-    }
-
-    *outS = s;
-    *outN = n;
-}
-
-static void random_duration_upto(unsigned int maxS, unsigned int maxN,
-                                unsigned int* durS, unsigned int* durN) {
-    // If max is 0,0 then force minimum of 0,1
-    if (maxS == 0U && maxN == 0U) {
-        *durS = 0U;
-        *durN = 1U;
+//overflows nanoseconds to seconds
+static void add_to_clock(unsigned int plusNano) {
+    if (fakeClock == NULL) {
         return;
     }
-
-    unsigned int s = 0U;
-    unsigned int n = 0U;
-
-    if (maxS > 0U) {
-        s = (unsigned int)(rand() % (int)(maxS + 1U));
-    }
-
-    if (s == maxS) {
-        // Must be <= maxN
-        if (maxN > 0U) n = (unsigned int)(rand() % (int)(maxN + 1U));
-        else n = 0U;
-    } else {
-        n = (unsigned int)(rand() % 1000000000);
-    }
-
-    if (s == 0U && n == 0U) n = 1U;
-
-    *durS = s;
-    *durN = n;
+    unsigned long long whole = (unsigned long long)fakeClock->nano + plusNano;
+    fakeClock->sec += (unsigned int)(whole / BILLION);
+    fakeClock->nano = (unsigned int)(whole % BILLION);
 }
 
-static int launch_worker(unsigned int maxDurS, unsigned int maxDurN, int* outSlot) {
-    int slot = find_free_pcb_slot();
-    if (slot < 0) return -1;
+static void add_big_time(unsigned int baseS, unsigned int baseN,
+                         unsigned long long extraNano,
+                         int *outS, int *outN) {
+    unsigned long long full = (unsigned long long)baseN + extraNano;
+    *outS = (int)(baseS + (full / BILLION));
+    *outN = (int)(full % BILLION);
+}
 
-    // Record time right before fork
-    unsigned int startS = g_clock->sec;
-    unsigned int startN = g_clock->nano;
+//checks if current time has passed target time
+static int time_reached(unsigned int nowS, unsigned int nowN,
+                        unsigned int wantS, unsigned int wantN) {
+    if (nowS > wantS) {
+        return 1;
+    }
+    if (nowS == wantS && nowN >= wantN) {
+        return 1;
+    }
+    return 0;
+}
+//Clears ONE PCB entry so the slot can be used
+static void zero_one_spot(int spot) {
+    kidTable[spot].occupied = 0;
+    kidTable[spot].pid = 0;
+    kidTable[spot].startSeconds = 0;
+    kidTable[spot].startNano = 0;
+    kidTable[spot].endingTimeSeconds = 0;
+    kidTable[spot].endingTimeNano = 0;
+    kidTable[spot].messagesSent = 0;
+}
 
-    unsigned int durS = 0, durN = 0;
-    random_duration_upto(maxDurS, maxDurN, &durS, &durN);
+static void setup_table(void) {
+    int i;
+    for (i = 0; i < TABLE_SIZE; i++) {
+        zero_one_spot(i);
+    }
+}
 
-    unsigned int endS = 0, endN = 0;
-    add_time(startS, startN, durS, durN, &endS, &endN);
+static int count_alive_kids(void) {
+    int i;
+    int count = 0;
+    for (i = 0; i < TABLE_SIZE; i++) {
+        if (kidTable[i].occupied) {
+            count++;
+        }
+    }
+    return count;
+}
 
-    pid_t pid = fork();
-    if (pid < 0) {
-        return -1;
+static int first_open_spot(void) {
+    int i;
+    for (i = 0; i < TABLE_SIZE; i++) {
+        if (!kidTable[i].occupied) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int find_spot_by_pid(pid_t pid) {
+    int i;
+    for (i = 0; i < TABLE_SIZE; i++) {
+        if (kidTable[i].occupied && kidTable[i].pid == pid) {
+            return i;
+        }
+    }
+    return -1;
+}
+//Choses the next worker in round-robin order
+//if lastspot was the last table entry used then it looks at next entry
+static int next_round_robin_spot(int lastSpot) {
+    int i;
+    for (i = 1; i <= TABLE_SIZE; i++) {
+        int check = (lastSpot + i) % TABLE_SIZE;
+        if (kidTable[check].occupied) {
+            return check;
+        }
+    }
+    return -1;
+}
+
+//prints process table and CURRENT simulated clock
+static void show_table(void) {
+    int i;
+    say_both("OSS PID:%d SysClockS:%u SysclockNano:%u\n",
+             getpid(), fakeClock->sec, fakeClock->nano);
+    say_both("Process Table:\n");
+    say_both("Entry Occupied PID StartS StartN EndingTS EndingTN MessagesSent\n");
+    for (i = 0; i < TABLE_SIZE; i++) {
+        say_both("%d %d %d %d %d %d %d %d\n",
+                 i,
+                 kidTable[i].occupied,
+                 (int)kidTable[i].pid,
+                 kidTable[i].startSeconds,
+                 kidTable[i].startNano,
+                 kidTable[i].endingTimeSeconds,
+                 kidTable[i].endingTimeNano,
+                 kidTable[i].messagesSent);
+    }
+}
+//AI
+//made sure I did not miss anything that has to be cleaned up
+static void cleanup_everything(void) {
+    int i;
+    for (i = 0; i < TABLE_SIZE; i++) {
+        if (kidTable[i].occupied && kidTable[i].pid > 0) {
+            kill(kidTable[i].pid, SIGTERM);
+        }
     }
 
-    if (pid == 0) {
-        // Child: exec worker
-        char sBuf[32], nBuf[32];
-        snprintf(sBuf, sizeof(sBuf), "%u", durS);
-        snprintf(nBuf, sizeof(nBuf), "%u", durN);
-        execl("./worker", "worker", sBuf, nBuf, (char*)NULL);
-        perror("execl(./worker) failed");
+    while (waitpid(-1, NULL, WNOHANG) > 0) {
+        /* clean zombies if any */
+    }
+
+    if (fakeClock != NULL && fakeClock != (void *)-1) {
+        shmdt(fakeClock);
+        fakeClock = NULL;
+    }
+    if (shmId != -1) {
+        shmctl(shmId, IPC_RMID, NULL);
+        shmId = -1;
+    }
+    if (msgId != -1) {
+        msgctl(msgId, IPC_RMID, NULL);
+        msgId = -1;
+    }
+    if (logThing != NULL) {
+        fclose(logThing);
+        logThing = NULL;
+    }
+}
+
+static void print_help(char *prog) {
+    printf("Usage : %s [-h] [-n proc] [-s simul] [-t timelimit] [-i launchGap] [-f logfile]\n", prog);
+    printf("Example: ./oss -n 3 -s 2 -t 4 -i 0.6 -f log.txt\n");
+}
+
+
+//generates random runtime in nanosecodns
+static unsigned long long random_duration_ns(double maxLimit) {
+    double low = 1.0;
+    double high = maxLimit;
+    if (high < low) {
+        high = low;
+    }
+    double pick = low + (((double)rand() / (double)RAND_MAX) * (high - low));
+    if (pick < 0.0) {
+        pick = 0.0;
+    }
+    return (unsigned long long)(pick * 1000000000.0);
+}
+ 
+//picks a random delay for next child to be launcehd
+static unsigned long long random_launch_gap_ns(double gapLimit) {
+    if (gapLimit <= 0.0) {
+        return 0;
+    }
+    double pick = ((double)rand() / (double)RAND_MAX) * gapLimit;
+    if (pick < 0.0) {
+        pick = 0.0;
+    }
+    return (unsigned long long)(pick * 1000000000.0);
+}
+
+static void put_next_launch_time(unsigned int *nextS, unsigned int *nextN, double launchGapLimit) {
+    unsigned long long extra = random_launch_gap_ns(launchGapLimit);
+    unsigned long long whole = (unsigned long long)fakeClock->nano + extra;
+    *nextS = fakeClock->sec + (unsigned int)(whole / BILLION);
+    *nextN = (unsigned int)(whole % BILLION);
+}
+
+
+//AI help with formatting and generating idea
+//Finds na empty PCB chooses random runtime for child, fork() then sets things in child and exec() worker
+
+static int launch_one_kid(double childTimeLimit, unsigned int *nextLaunchS, unsigned int *nextLaunchN) {
+    int spot = first_open_spot();
+    if (spot < 0) {
+        return 0;
+    }
+
+    unsigned long long kidRunNs = random_duration_ns(childTimeLimit);
+    int kidSecs = (int)(kidRunNs / BILLION);
+    int kidNanos = (int)(kidRunNs % BILLION);
+
+    pid_t babyPid = fork();
+    if (babyPid < 0) {
+        perror("fork");
+        return 0;
+    }
+
+    if (babyPid == 0) {
+        char secTxt[32];
+        char nanoTxt[32];
+        char shmTxt[32];
+        char msgTxt[32];
+
+        snprintf(secTxt, sizeof(secTxt), "%d", kidSecs);
+        snprintf(nanoTxt, sizeof(nanoTxt), "%d", kidNanos);
+        snprintf(shmTxt, sizeof(shmTxt), "%d", shmId);
+        snprintf(msgTxt, sizeof(msgTxt), "%d", msgId);
+
+        setenv("OSS_SHM_ID", shmTxt, 1);
+        setenv("OSS_MSG_ID", msgTxt, 1);
+        execl("./worker", "worker", secTxt, nanoTxt, (char *)NULL);
+        perror("execl worker");
         _exit(1);
     }
 
-    // Parent: fill PCB
-    processTable[slot].occupied = 1;
-    processTable[slot].pid = pid;
-    processTable[slot].startSeconds = startS;
-    processTable[slot].startNano = startN;
-    processTable[slot].endingTimeSeconds = endS;
-    processTable[slot].endingTimeNano = endN;
+    kidTable[spot].occupied = 1;
+    kidTable[spot].pid = babyPid;
+    kidTable[spot].startSeconds = (int)fakeClock->sec;
+    kidTable[spot].startNano = (int)fakeClock->nano;
+    kidTable[spot].messagesSent = 0;
 
-    *outSlot = slot;
-    return 0;
+    {
+        int aliveAfterLaunch = count_alive_kids();
+        unsigned long long estimateNs = kidRunNs * (unsigned long long)(aliveAfterLaunch > 0 ? aliveAfterLaunch : 1);
+        add_big_time(fakeClock->sec, fakeClock->nano, estimateNs,
+                     &kidTable[spot].endingTimeSeconds,
+                     &kidTable[spot].endingTimeNano);
+    }
+
+    totalLaunched++;
+
+    say_both("OSS : launched worker in table spot %d with PID %d at time %u:%u\n",
+             spot, (int)babyPid, fakeClock->sec, fakeClock->nano);
+    show_table();
+
+    (void)nextLaunchS;
+    (void)nextLaunchN;
+    return 1;
 }
 
-static void usage(const char* prog) {
-    printf("%s [-h] [-n proc] [-s simul] [-t timelimitForChildren] [-i intervalInSecondsToLaunchChildren]\n", prog);
-    printf("-h        print help and quit\n");
-    printf("-n proc   total workers to launch\n");
-    printf("-s simul  max workers in system at once (<=20)\n");
-    printf("-t time   max simulated time a worker may run (float seconds, e.g., 4.5)\n");
-    printf("-i intvl  minimum simulated interval between launches (float seconds, e.g., 0.2)\n");
-    printf("Example: %s -n 5 -s 3 -t 4.5 -i 0.2\n", prog);
+static void reap_any_strays(void) {
+    int status;
+    pid_t deadKid;
+    while ((deadKid = waitpid(-1, &status, WNOHANG)) > 0) {
+        int spot = find_spot_by_pid(deadKid);
+        if (spot >= 0) {
+            say_both("OSS : worker in table spot %d with PID %d already left the system\n",
+                     spot, (int)deadKid);
+            zero_one_spot(spot);
+        }
+    }
 }
-
-int main(int argc, char* argv[]) {
-    int n = 5;           // total workers
-    int s = 3;           // max simultaneous
-    double t = 1.0;      // max worker duration in seconds (simulated)
-    double interval = 0.0; // min launch interval (simulated)
-
+//DEFAULT VALUES before uses passes options if user gives no values
+int main(int argc, char *argv[]) {
     int opt;
-    while ((opt = getopt(argc, argv, "hn:s:t:i:")) != -1) {
+    int totalWanted = 5;
+    int maxAtOnce = 2;
+    double childTimeLimit = 2.0;
+    double launchGapLimit = 0.5;
+    char logName[256] = "log.txt";
+
+    unsigned int nextLaunchS = 0;
+    unsigned int nextLaunchN = 0;
+    unsigned int nextTableS = 0;
+    unsigned int nextTableN = 500000000;
+    int lastSpotUsed = -1;
+
+    srand((unsigned int)(time(NULL) ^ getpid()));
+
+    while ((opt = getopt(argc, argv, "hn:s:t:i:f:")) != -1) {
         switch (opt) {
             case 'h':
-                usage(argv[0]);
+                print_help(argv[0]);
                 return 0;
             case 'n':
-                n = atoi(optarg);
+                totalWanted = atoi(optarg);
                 break;
             case 's':
-                s = atoi(optarg);
+                maxAtOnce = atoi(optarg);
                 break;
             case 't':
-                t = atof(optarg);
+                childTimeLimit = atof(optarg);
                 break;
             case 'i':
-                interval = atof(optarg);
+                launchGapLimit = atof(optarg);
+                break;
+            case 'f':
+                strncpy(logName, optarg, sizeof(logName) - 1);
+                logName[sizeof(logName) - 1] = '\0';
                 break;
             default:
-                usage(argv[0]);
+                print_help(argv[0]);
                 return 1;
         }
     }
 
-    if (n < 0 || s <= 0 || s > PCB_TABLE_SIZE || t < 0.0 || interval < 0.0) {
-        fprintf(stderr, "Invalid arguments. Ensure: n>=0, 1<=s<=20, t>=0, i>=0\n");
+    if (totalWanted < 1) {
+        totalWanted = 1;
+    }
+    if (maxAtOnce < 1) {
+        maxAtOnce = 1;
+    }
+    if (maxAtOnce > TABLE_SIZE) {
+        maxAtOnce = TABLE_SIZE;
+    }
+    if (childTimeLimit < 1.0) {
+        childTimeLimit = 1.0;
+    }
+    if (launchGapLimit < 0.0) {
+        launchGapLimit = 0.0;
+    }
+
+    logThing = fopen(logName, "w");
+    if (logThing == NULL) {
+        perror("fopen log file");
+        return 1;
+    }
+//create shared memory for simulated clock
+    shmId = shmget(IPC_PRIVATE, sizeof(struct SharedClock), IPC_CREAT | 0666);
+    if (shmId == -1) {
+        perror("shmget");
+        cleanup_everything();
         return 1;
     }
 
-    printf("OSS starting, PID:%d PPID:%d\n", (int)getpid(), (int)getppid());
-    printf("Called with:\n");
-    printf("-n %d\n", n);
-    printf("-s %d\n", s);
-    printf("-t %g\n", t);
-    printf("-i %g\n", interval);
-    fflush(stdout);
-
-    // Seed randomness for worker durations
-    srand((unsigned int)(getpid() ^ time(NULL)));
-
-    // Signals: ctrl-c and real-time 60 second timeout
-    struct sigaction sa;
-    memset(&sa, 0, sizeof(sa));
-    sa.sa_handler = on_signal;
-    sigemptyset(&sa.sa_mask);
-    sigaction(SIGINT, &sa, NULL);
-    sigaction(SIGALRM, &sa, NULL);
-    alarm(60);
-
-    // Create shared memory clock
-    key_t key = ftok("Makefile", 'C');
-    if (key == (key_t)-1) {
-        perror("ftok(Makefile) failed");
+    fakeClock = (struct SharedClock *)shmat(shmId, NULL, 0);
+    if (fakeClock == (void *)-1) {
+        fakeClock = NULL;
+        perror("shmat");
+        cleanup_everything();
+        return 1;
+    }
+    fakeClock->sec = 0;
+    fakeClock->nano = 0;
+	
+//creates message queue
+    msgId = msgget(IPC_PRIVATE, IPC_CREAT | 0666);
+    if (msgId == -1) {
+        perror("msgget");
+        cleanup_everything();
         return 1;
     }
 
-    g_shm_id = shmget(key, sizeof(shmclock_t), IPC_CREAT | 0666);
-    if (g_shm_id == -1) {
-        perror("shmget failed");
-        return 1;
+    setup_table();
+
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = catch_signal;
+        sigemptyset(&sa.sa_mask);
+        sa.sa_flags = 0;
+        sigaction(SIGINT, &sa, NULL);
+        sigaction(SIGALRM, &sa, NULL);
+        alarm(60);
     }
 
-    g_clock = (shmclock_t*)shmat(g_shm_id, NULL, 0);
-    if (g_clock == (void*)-1) {
-        perror("shmat failed");
-        g_clock = NULL;
-        detach_and_remove_shm();
-        return 1;
-    }
+    say_both("OSS : starting up with n=%d s=%d t=%.3f i=%.3f logfile=%s\n",
+             totalWanted, maxAtOnce, childTimeLimit, launchGapLimit, logName);
 
-    // Initialize clock
-    g_clock->sec = 0U;
-    g_clock->nano = 0U;
+//counts live children and set default clock
+//reap finished children
+//if (aliveKids == 0) and more workers need to be launched and simulated time has reached allowed launch time then launch, computer next launch, continue;
+//if children are alive bumpBy = 250000000U / (unsigned int)aliveKids;
 
-    // Init PCB table
-    memset(processTable, 0, sizeof(processTable));
 
-    // Convert -t and -i to max duration and interval times
-    unsigned int maxDurS = 0U, maxDurN = 0U;
-    float_to_sec_nano(t, &maxDurS, &maxDurN);
+    while (!stopNow && (totalLaunched < totalWanted || count_alive_kids() > 0)) {
+        int aliveKids = count_alive_kids();
+        unsigned int bumpBy = 250000000;
 
-    unsigned int intervalS = 0U, intervalN = 0U;
-    float_to_sec_nano(interval, &intervalS, &intervalN);
+        reap_any_strays();
 
-    // Loop state
-    int totalLaunched = 0;
-    int active = 0;
+        if (aliveKids == 0) {
+            if (totalLaunched < totalWanted && time_reached(fakeClock->sec, fakeClock->nano, nextLaunchS, nextLaunchN)) {
+                launch_one_kid(childTimeLimit, &nextLaunchS, &nextLaunchN);
+                put_next_launch_time(&nextLaunchS, &nextLaunchN, launchGapLimit);
+                continue;
+            }
+            add_to_clock(bumpBy);
+        } else {
+            bumpBy = 250000000U / (unsigned int)aliveKids;
+            if (bumpBy == 0) {
+                bumpBy = 1;
+            }
+            add_to_clock(bumpBy);
 
-    unsigned int nextLaunchS = 0U, nextLaunchN = 0U; // allow immediate
-    unsigned int nextPrintS = 0U, nextPrintN = 500000000U; // 0.5 sec
+            {
+                int whoIsNext = next_round_robin_spot(lastSpotUsed);
+                if (whoIsNext >= 0) {
+                    struct MsgBox note;
+                    lastSpotUsed = whoIsNext;
+                    say_both("OSS: Sending message to worker %d PID %d at time %u:%u\n",
+                             whoIsNext, (int)kidTable[whoIsNext].pid, fakeClock->sec, fakeClock->nano);
+                    note.mtype = (long)kidTable[whoIsNext].pid;
+                    note.stillRunning = 1;
+                    note.pid = getpid();
+                    if (msgsnd(msgId, &note, sizeof(struct MsgBox) - sizeof(long), 0) == -1) {
+                        perror("oss msgsnd");
+                        stopNow = 1;
+                        break;
+                    }
+                    totalMessagesFromOss++;
 
-    // Sum of actual run-times (based on when oss detects termination)
-    unsigned long long totalRunNano = 0ULL;
+                    if (msgrcv(msgId, &note, sizeof(struct MsgBox) - sizeof(long), 1, 0) == -1) {
+                        if (errno == EINTR && stopNow) {
+                            break;
+                        }
+                        perror("oss msgrcv");
+                        stopNow = 1;
+                        break;
+                    }
 
-    // Clock increment per loop (10ms suggested)
-    const unsigned int INC_NANO = 10000000U;
-
-    while ((totalLaunched < n || active > 0) && !g_terminate_now) {
-        // Advance simulated time
-        increment_clock_by(INC_NANO);
-
-        // Print process table every 0.5 simulated seconds
-        while (time_ge(g_clock->sec, g_clock->nano, nextPrintS, nextPrintN)) {
-            print_process_table();
-            add_time(nextPrintS, nextPrintN, 0U, 500000000U, &nextPrintS, &nextPrintN);
-        }
-
-        // Reap terminated children (nonblocking)
-        int status = 0;
-        pid_t donePid;
-        while ((donePid = waitpid(-1, &status, WNOHANG)) > 0) {
-            int idx = find_pcb_by_pid(donePid);
-            if (idx >= 0) {
-                // Compute run time as (now - start)
-                unsigned int curS = g_clock->sec;
-                unsigned int curN = g_clock->nano;
-
-                unsigned long long startNS = (unsigned long long)processTable[idx].startSeconds * 1000000000ULL +
-                                             (unsigned long long)processTable[idx].startNano;
-                unsigned long long curNS = (unsigned long long)curS * 1000000000ULL + (unsigned long long)curN;
-                if (curNS >= startNS) totalRunNano += (curNS - startNS);
-
-                processTable[idx].occupied = 0;
-                processTable[idx].pid = 0;
-                active--;
+                    {
+                        int replySpot = find_spot_by_pid(note.pid);
+                        if (replySpot >= 0) {
+                            kidTable[replySpot].messagesSent++;
+                            say_both("OSS: Message from worker %d PID %d at time %u:%u\n",
+                                     replySpot, (int)note.pid, fakeClock->sec, fakeClock->nano);
+                            if (note.stillRunning == 0) {
+                                int status;
+                                say_both("OSS: Worker %d PID %d is planning to terminate.\n",
+                                         replySpot, (int)note.pid);
+                                waitpid(note.pid, &status, 0);
+                                zero_one_spot(replySpot);
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // Launch new worker if allowed
-        if (totalLaunched < n && active < s && time_ge(g_clock->sec, g_clock->nano, nextLaunchS, nextLaunchN)) {
-            int slot = -1;
-            if (launch_worker(maxDurS, maxDurN, &slot) == 0) {
-                totalLaunched++;
-                active++;
-
-                // Set next launch time
-                add_time(g_clock->sec, g_clock->nano, intervalS, intervalN, &nextLaunchS, &nextLaunchN);
+        if (time_reached(fakeClock->sec, fakeClock->nano, nextTableS, nextTableN)) {
+            show_table();
+            while (time_reached(fakeClock->sec, fakeClock->nano, nextTableS, nextTableN)) {
+                unsigned long long whole = (unsigned long long)nextTableN + 500000000ULL;
+                nextTableS += (unsigned int)(whole / BILLION);
+                nextTableN = (unsigned int)(whole % BILLION);
             }
         }
 
-        // If waitpid had an error other than "no children", we can break
-        if (donePid < 0 && errno != ECHILD) {
-            // ECHILD just means no children at the moment
-            // Other errors are unexpected
-            // (Note: donePid here is from last waitpid call above)
+        while (!stopNow && totalLaunched < totalWanted && count_alive_kids() < maxAtOnce &&
+               time_reached(fakeClock->sec, fakeClock->nano, nextLaunchS, nextLaunchN)) {
+            if (!launch_one_kid(childTimeLimit, &nextLaunchS, &nextLaunchN)) {
+                break;
+            }
+            put_next_launch_time(&nextLaunchS, &nextLaunchN, launchGapLimit);
         }
     }
 
-    if (g_terminate_now) {
-        fprintf(stderr, "OSS PID:%d terminating early (signal/timeout). Cleaning up...\n", (int)getpid());
-        kill_all_children();
+    if (stopNow) {
+        say_both("OSS : caught signal or timeout. Cleaning up and stopping.\n");
+        cleanup_everything();
+        return 1;
     }
 
-    // Final reap (blocking not required, but ensure no zombies)
-    int status = 0;
-    while (waitpid(-1, &status, WNOHANG) > 0) {
-    }
+    say_both("\ nOSS ending report\n");
+    say_both("Total processes launched : %d\n", totalLaunched);
+    say_both("Total messages sent from oss : %d\n", totalMessagesFromOss);
 
-    // Report
-    unsigned int totalS = (unsigned int)(totalRunNano / 1000000000ULL);
-    unsigned int totalN = (unsigned int)(totalRunNano % 1000000000ULL);
-
-    printf("OSS PID:%d Terminating\n", (int)getpid());
-    printf("%d workers were launched and terminated\n", totalLaunched);
-    printf("Workers ran for a combined time of %u seconds %u nanoseconds.\n", totalS, totalN);
-    fflush(stdout);
-
-    detach_and_remove_shm();
+    cleanup_everything();
     return 0;
 }
-fe
-

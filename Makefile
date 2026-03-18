@@ -1,23 +1,19 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -g -std=c11
-LDFLAGS =
+CFLAGS = -Wall -Wextra -std=c11
 
-TARGETS = oss worker
-OBJS = oss.o worker.o
-
-all: $(TARGETS)
+all: oss worker
 
 oss: oss.o
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+	$(CC) $(CFLAGS) -o oss oss.o
 
 worker: worker.o
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+	$(CC) $(CFLAGS) -o worker worker.o
 
-oss.o: oss.c
-	$(CC) $(CFLAGS) -c $<
+oss.o: oss.c shared.h
+	$(CC) $(CFLAGS) -c oss.c
 
-worker.o: worker.c
-	$(CC) $(CFLAGS) -c $<
+worker.o: worker.c shared.h
+	$(CC) $(CFLAGS) -c worker.c
 
 clean:
-	rm -f $(TARGETS) $(OBJS)
+	rm -f *.o oss worker
